@@ -23,13 +23,13 @@ use healpix::{
     custom_polygon_coverage, elliptical_cone_coverage_custom, external_edge, external_edge_struct,
     hash, polygon_coverage, ring_coverage_approx_custom, zone_coverage,
   },
-  sph_geom::{coo3d::Coo3D, ContainsSouthPoleMethod},
+  sph_geom::{ContainsSouthPoleMethod, coo3d::Coo3D},
 };
 
 use crate::{
   deser::{
     ascii::AsciiError,
-    fits::{error::FitsError, from_fits_ivoa, keywords, MocIdxType, MocQtyType, MocType},
+    fits::{MocIdxType, MocQtyType, MocType, error::FitsError, from_fits_ivoa, keywords},
   },
   elem::{cell::Cell, range::MocRange},
   elemset::{
@@ -38,6 +38,8 @@ use crate::{
   },
   idx::Idx,
   moc::{
+    CellMOCIntoIterator, CellMOCIterator, CellOrCellRangeMOCIterator, HasMaxDepth, MOCProperties,
+    NonOverlapping, RangeMOCIntoIterator, RangeMOCIterator, ZSorted,
     adapters::DepthMaxCellsFromRanges,
     builder::{
       fixed_depth::{FixedDepthMocBuilder, OwnedOrderedFixedDepthCellsToRangesFromU64},
@@ -47,17 +49,15 @@ use crate::{
     range::{
       borrowed::BorrowedRangeMOC,
       op::{
-        and::{and, AndRangeIter},
+        and::{AndRangeIter, and},
         merge::merge_sorted,
-        minus::{minus, MinusRangeIter},
+        minus::{MinusRangeIter, minus},
         multi_op::kway_or,
-        or::{or, OrRangeIter},
-        overlap::{overlapped_by, OverlapRangeIter},
+        or::{OrRangeIter, or},
+        overlap::{OverlapRangeIter, overlapped_by},
         xor::xor,
       },
     },
-    CellMOCIntoIterator, CellMOCIterator, CellOrCellRangeMOCIterator, HasMaxDepth, MOCProperties,
-    NonOverlapping, RangeMOCIntoIterator, RangeMOCIterator, ZSorted,
   },
   qty::{Bounded, Frequency, Hpx, MocQty, Time},
   ranges::{BorrowedRanges, Ranges, SNORanges},
@@ -157,7 +157,7 @@ impl<T: Idx, Q: MocQty<T>> RangeMOC<T, Q> {
   where
     I: SliceIndex<[Range<T>], Output = [Range<T>]>,
   {
-    let r = &self.ranges.0 .0[index];
+    let r = &self.ranges.0.0[index];
     let br = BorrowedRanges(r);
     BorrowedRangeMOC::new(self.depth_max, br.into())
   }
@@ -167,7 +167,7 @@ impl<T: Idx, Q: MocQty<T>> RangeMOC<T, Q> {
   }
   /// Returns the number of ranges the MOC contains
   pub fn len(&self) -> usize {
-    self.ranges.0 .0.len()
+    self.ranges.0.0.len()
   }
   pub fn is_empty(&self) -> bool {
     self.len() == 0
@@ -194,7 +194,9 @@ impl<T: Idx, Q: MocQty<T>> RangeMOC<T, Q> {
       .cells()
       .cellranges()
       .to_ascii_ivoa(Some(80), false, &mut sink)?;
-    Ok(unsafe { String::from_utf8_unchecked(sink) })
+    // Unwrap ok: fails only for non-UTF8 character and the code builds the string
+    // (using ASCII only characters)
+    Ok(String::from_utf8(sink).unwrap())
   }
 
   pub fn eq_without_depth(&self, rhs: &Self) -> bool {
@@ -353,8 +355,8 @@ impl<T: Idx, Q: MocQty<T>> RangeMOC<T, Q> {
 
   /// Returns an iterator over the ranges of self that are overlapping the rhs range MOC
   pub fn overlapped_by_iter<'a>(&'a self, rhs: &'a RangeMOC<T, Q>) -> OverlappedByIter<'a, T, Q> {
-    let l = &self.ranges.0 .0;
-    let r = &rhs.ranges.0 .0;
+    let l = &self.ranges.0.0;
+    let r = &rhs.ranges.0.0;
 
     // Quick rejection test
     let (il, ir) = if l.is_empty()
@@ -613,7 +615,7 @@ impl<T: Idx> RangeMOC<T, Hpx<T>> {
   ///     It makes sense if we consider the contours when splitting a MOC.
   ///     Setting `includeIndirectNeighbours` to `true` we consider the indirect-neighbours, i.e.
   ///     the cell only sharing a vertex with the central cell, as been part of the same MOC.
-  ///   
+  ///
   /// # Algo description
   /// * We work on zuniq indices (i.e. special uniq notation for which the natural order follows
   ///  the z-order curve order, mixing the various resolutions), shifted of one bit to the left
@@ -1655,15 +1657,15 @@ impl<T: Idx, Q: MocQty<T>> RangeMOCIntoIterator<T> for RangeMOC<T, Q> {
   type IntoRangeMOCIter = RangeMocIter<T, Self::Qty>;
 
   fn into_range_moc_iter(self) -> Self::IntoRangeMOCIter {
-    let l = self.ranges.0 .0.len();
+    let l = self.ranges.0.0.len();
     let last: Option<Range<T>> = if l > 0 {
-      Some(self.ranges.0 .0[l - 1].clone())
+      Some(self.ranges.0.0[l - 1].clone())
     } else {
       None
     };
     RangeMocIter {
       depth_max: self.depth_max,
-      iter: self.ranges.0 .0.into_vec().into_iter(),
+      iter: self.ranges.0.0.into_vec().into_iter(),
       last,
       _qty: PhantomData,
     }
@@ -1708,9 +1710,9 @@ impl<'a, T: Idx, Q: MocQty<T>> RangeMOCIntoIterator<T> for &'a RangeMOC<T, Q> {
   type IntoRangeMOCIter = RangeRefMocIter<'a, T, Self::Qty>;
 
   fn into_range_moc_iter(self) -> Self::IntoRangeMOCIter {
-    let l = self.ranges.0 .0.len();
+    let l = self.ranges.0.0.len();
     let last: Option<Range<T>> = if l > 0 {
-      Some(self.ranges.0 .0[l - 1].clone())
+      Some(self.ranges.0.0[l - 1].clone())
     } else {
       None
     };

@@ -1,10 +1,10 @@
-use std::ops::Range;
-use std::vec::IntoIter;
+use std::{marker::PhantomData, ops::Range, vec::IntoIter};
 
-use crate::idx::Idx;
-use crate::moc::{HasMaxDepth, MOCProperties, NonOverlapping, RangeMOCIterator, ZSorted};
-use crate::qty::MocQty;
-use std::marker::PhantomData;
+use crate::{
+  idx::Idx,
+  moc::{HasMaxDepth, MOCProperties, NonOverlapping, RangeMOCIterator, ZSorted},
+  qty::MocQty,
+};
 
 /// Build a range MOC from unordered, possibly overlapping ranges.
 /// WARNING: no degrade operation performed, we trust the provided `depth_max`

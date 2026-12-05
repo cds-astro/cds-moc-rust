@@ -7,6 +7,7 @@ use std::{
 };
 
 use clap::Parser;
+#[cfg(feature = "cgi")]
 use http::{method::Method, status::StatusCode as Status};
 
 use moclib::moc::RangeMOCIntoIterator;

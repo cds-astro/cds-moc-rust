@@ -70,7 +70,7 @@ pub(super) fn consume_primary_hdu<R: BufRead>(
   // SIMPLE = 'T' => file compliant with the FITS standard
   check_keyword_and_val(chunks_of_80.next().unwrap(), b"SIMPLE ", b"T")?;
   chunks_of_80.next().unwrap(); // Do not check for BITPIX (we expect an empty header)
-                                // NAXIS = 0 => we only support FITS files with no data in the primary HDU
+  // NAXIS = 0 => we only support FITS files with no data in the primary HDU
   check_keyword_and_val(chunks_of_80.next().unwrap(), b"NAXIS ", b"0")?;
   // Ignore possible additional keywords
   while !contains_end(&mut chunks_of_80) {
@@ -129,8 +129,10 @@ pub(super) fn check_keyword_and_get_str_val<'a>(
   check_expected_keyword(keyword_record, expected_kw)
     .and_then(|()| check_for_value_indicator(keyword_record))
     .and_then(|()| {
-      // We go unsafe because FITS headers are not supposed to contain non-ASCII chars
-      get_str_val_no_quote(keyword_record).map(|bytes| unsafe { str::from_utf8_unchecked(bytes) })
+      get_str_val_no_quote(keyword_record).and_then(|bytes| {
+        str::from_utf8(bytes)
+          .map_err(|e| FitsError::Custom(format!("Non UTF8 characters in FITS keyword: {:?}", e)))
+      })
     })
 }
 
@@ -143,8 +145,7 @@ pub(super) fn check_expected_keyword(
   if &keyword_record[..expected.len()] == expected {
     Ok(())
   } else {
-    // We know what we put in it, so unsafe is ok here
-    let expected = String::from(unsafe { str::from_utf8_unchecked(expected) }.trim_end());
+    let expected = String::from_utf8_lossy(expected).trim_end().to_string();
     // Here, may contains binary data
     let actual = String::from_utf8_lossy(&keyword_record[..expected.len()])
       .trim_end()
@@ -190,8 +191,7 @@ pub(super) fn check_expected_value(
     Ok(())
   } else {
     let keyword = String::from_utf8_lossy(&src[0..8]).trim_end().to_string();
-    // We know what we put in it, so unsae is ok here
-    let expected = String::from(unsafe { str::from_utf8_unchecked(expected) });
+    let expected = String::from_utf8_lossy(expected).to_string();
     // Here, may contains binary data
     let actual = String::from_utf8_lossy(&lt_src[..expected.len()]).to_string();
     Err(FitsError::UnexpectedValue(keyword, expected, actual))
@@ -226,7 +226,7 @@ where
     Err(FitsError::UintValueNotFound(keyword_record))
   } else {
     // we go unsafe and unwrap because we already tested for regular digits
-    let str_val = unsafe { str::from_utf8_unchecked(&src[..to]) };
+    let str_val = String::from_utf8_lossy(&src[..to]);
     let res = str_val.parse::<T>().context(str_val.to_string())?;
     Ok(res)
   }

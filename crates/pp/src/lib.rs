@@ -124,7 +124,7 @@ impl ExtSortEntry for RawEntry {
             u32::from_le_bytes(id_bytes),
             u64::from_le_bytes(tmin_bytes),
             u64::from_le_bytes(tmax_bytes),
-            unsafe { String::from_utf8_unchecked(smoc_bytes) },
+            String::from_utf8_lossy_owned(smoc_bytes),
           )
         })
       })

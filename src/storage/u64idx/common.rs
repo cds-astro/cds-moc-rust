@@ -12,12 +12,12 @@ use std::{
 use crate::{
   deser::fits::{ranges_sf_to_fits_ivoa, ranges_st_to_fits_ivoa},
   moc::{
-    range::RangeMOC, CellHpxMOCIterator, CellMOCIterator, CellOrCellRangeMOCIterator,
-    RangeMOCIntoIterator, RangeMOCIterator,
+    CellHpxMOCIterator, CellMOCIterator, CellOrCellRangeMOCIterator, RangeMOCIntoIterator,
+    RangeMOCIterator, range::RangeMOC,
   },
   moc2d::{
-    range::RangeMOC2, CellMOC2IntoIterator, CellMOC2Iterator, CellOrCellRangeMOC2IntoIterator,
-    CellOrCellRangeMOC2Iterator, HasTwoMaxDepth, RangeMOC2IntoIterator,
+    CellMOC2IntoIterator, CellMOC2Iterator, CellOrCellRangeMOC2IntoIterator,
+    CellOrCellRangeMOC2Iterator, HasTwoMaxDepth, RangeMOC2IntoIterator, range::RangeMOC2,
   },
   qty::{Frequency, Hpx, MocQty, Time},
 };
@@ -396,9 +396,10 @@ impl InternalMoc {
 
   pub(crate) fn to_ascii_str(&self, fold: Option<usize>) -> Result<String, String> {
     let mut buf: Vec<u8> = Default::default();
+    // Unwrap ok here: method fails ony with non-UTF8 characters and we build it (with ASCII chars only)
     self
       .to_ascii(fold, &mut buf)
-      .map(move |()| unsafe { String::from_utf8_unchecked(buf) })
+      .map(move |()| String::from_utf8(buf).unwrap())
   }
 
   pub(crate) fn to_ascii_file<P: AsRef<Path>>(
@@ -442,9 +443,10 @@ impl InternalMoc {
 
   pub(crate) fn to_json_str(&self, fold: Option<usize>) -> Result<String, String> {
     let mut buf: Vec<u8> = Default::default();
+    // Unwrap ok here: method fails ony with non-UTF8 characters and we build it (with ASCII chars only)
     self
       .to_json(fold, &mut buf)
-      .map(move |()| unsafe { String::from_utf8_unchecked(buf) })
+      .map(move |()| String::from_utf8(buf).unwrap())
   }
 
   pub(crate) fn to_json_file<P: AsRef<Path>>(

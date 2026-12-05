@@ -1,11 +1,11 @@
 extern crate console_error_panic_hook;
 
-use std::{panic, str::from_utf8_unchecked};
+use std::panic;
 
 use js_sys::{Array, Uint8Array};
 use serde::{Deserialize, Serialize};
 use unreachable::{UncheckedOptionExt, UncheckedResultExt};
-use wasm_bindgen::{prelude::*, JsCast};
+use wasm_bindgen::{JsCast, prelude::*};
 use wasm_bindgen_futures::JsFuture;
 use web_sys::{
   Blob, BlobPropertyBag, Event, FileReader, HtmlAnchorElement, HtmlInputElement, Request,
@@ -336,8 +336,8 @@ pub(crate) fn from_local_files<T: IsMOC>() -> Result<(), JsValue> {
         let (name, ext) = unsafe { file_name.rsplit_once('.').unchecked_unwrap() };
         let res = match ext {
           "fits" | "gz" => T::from_fits(&file_content),
-          "json" => T::from_json(unsafe { from_utf8_unchecked(&file_content) }),
-          "txt" | "ascii" => T::from_ascii(unsafe { from_utf8_unchecked(&file_content) }),
+          "json" => T::from_json(&String::from_utf8_lossy(&file_content)),
+          "txt" | "ascii" => T::from_ascii(&String::from_utf8_lossy(&file_content)),
           _ => unreachable!(), // since file_input.set_attribute("accept", ".fits, .json, .ascii, .txt");
         }
         .and_then(|moc| T::add_to_store(name, moc));

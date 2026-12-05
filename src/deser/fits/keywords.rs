@@ -15,11 +15,11 @@ pub trait FitsCard: Sized {
   const KEYWORD: &'static [u8; 8];
 
   fn keyword_str() -> &'static str {
-    unsafe { str::from_utf8_unchecked(Self::KEYWORD) }
+    str::from_utf8(Self::KEYWORD).unwrap()
   }
 
   fn keyword_string() -> String {
-    unsafe { String::from_utf8_unchecked(Self::KEYWORD.to_vec()) }
+    String::from_utf8(Self::KEYWORD.to_vec()).unwrap()
   }
 
   fn parse_value(keyword_record: &[u8]) -> Result<Self, FitsError> {
@@ -47,7 +47,7 @@ pub trait FitsCard: Sized {
         "{:?}",
         expected_values
           .iter()
-          .map(|v| unsafe { String::from_utf8_unchecked(v.to_vec()) })
+          .map(|v| String::from_utf8_lossy_owned(v.to_vec()))
           .collect::<Vec<String>>()
       ),
       String::from_utf8_lossy(parsed_value).to_string(),
@@ -703,7 +703,7 @@ impl MocKeywords {
   }
 
   pub(super) fn keyword_str(&self) -> &str {
-    unsafe { str::from_utf8_unchecked(self.keyword()) }.trim_end()
+    str::from_utf8(self.keyword()).unwrap().trim_end()
   }
 
   fn write_keyword_record(&self, keyword_record: &mut [u8]) -> Result<(), FitsError> {

@@ -269,10 +269,13 @@ impl FromStr for InputSMOC {
     match s.as_bytes() {
       [b'p', b'a', b't', b'h'] => Ok(InputSMOC::Path),
       [b'a', b's', b'c', b'i', b'i'] => Ok(InputSMOC::Ascii),
-      [b's', b't', b'c', b's', b'(', nbr @ .., b')'] => unsafe { str::from_utf8_unchecked(nbr) }
-        .parse::<u8>()
-        .map(|depth| Self::StcS { depth })
-        .map_err(|e| format!("Unable to parse depth in option 'stcs(depth)': {:?}", e)),
+      [b's', b't', b'c', b's', b'(', nbr @ .., b')'] => str::from_utf8(nbr)
+        .map_err(|e| format!("Non UTF-8 characters in 'stcs(depth): {}", e))
+        .and_then(|s| {
+          s.parse::<u8>()
+            .map_err(|e| format!("Unable to parse depth in option 'stcs(depth)': {:?}", e))
+        })
+        .map(|depth| Self::StcS { depth }),
       _ => Err(format!(
         "Unrecognized time type. Actual: '{}'. Expected: 'path', 'ascii', 'stcs(DEPTH)'",
         s
