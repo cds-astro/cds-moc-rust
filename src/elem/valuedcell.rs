@@ -486,8 +486,6 @@ where
 
 #[cfg(test)]
 mod tests {
-  use std::u64;
-
   use crate::elem::valuedcell::valued_cells_to_moc;
   use crate::elemset::range::HpxRanges;
   use crate::qty::{Hpx, MocQty};

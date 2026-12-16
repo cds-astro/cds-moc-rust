@@ -36,23 +36,23 @@ use crate::{
 /// To be fast (in execution and development), we start by a non-flexible approach in which we
 /// expect the BINTABLE extension to contains:
 /// ```bash
-/// XTENSION= 'BINTABLE'           / binary table extension                         
-/// BITPIX  =                    8 / array data type                                
+/// XTENSION= 'BINTABLE'           / binary table extension
+/// BITPIX  =                    8 / array data type
 /// NAXIS   =                    2 / number of array dimensions
-/// NAXIS1  =                    ?? / length of dimension 1                          
-/// NAXIS2  =                   ?? / length of dimension 2                          
-/// PCOUNT  =                    0 / number of group parameters                     
-/// GCOUNT  =                    1 / number of groups                               
+/// NAXIS1  =                    ?? / length of dimension 1
+/// NAXIS2  =                   ?? / length of dimension 2
+/// PCOUNT  =                    0 / number of group parameters
+/// GCOUNT  =                    1 / number of groups
 /// TFIELDS =                   ?? / number of table fields
-/// TTYPE1  = 'XXX'       // SHOULD STARS WITH 'PROB', else WARNING                                                            
-/// TFORM1  = 'XXX'       // MUST CONTAINS D (f64) or E (f32)                                                            
+/// TTYPE1  = 'XXX'       // SHOULD STARS WITH 'PROB', else WARNING
+/// TFORM1  = 'XXX'       // MUST CONTAINS D (f64) or E (f32)
 /// TUNIT1  = 'pix-1    '
-/// TTYPE2  = ???                                                         
-/// TFORM2  = ???                                                            
+/// TTYPE2  = ???
+/// TFORM2  = ???
 /// ...
-/// MOC     =                    T                                                  
-/// PIXTYPE = 'HEALPIX '           / HEALPIX pixelisation                           
-/// ORDERING= 'NESTED  '           / Pixel ordering scheme: RING, NESTED, or NUNIQ  
+/// MOC     =                    T
+/// PIXTYPE = 'HEALPIX '           / HEALPIX pixelisation
+/// ORDERING= 'NESTED  '           / Pixel ordering scheme: RING, NESTED, or NUNIQ
 /// COORDSYS= 'C       '  // WARNING if not found
 /// NSIDE    =                  ?? / MOC resolution (best nside)
 ///  or
@@ -286,7 +286,7 @@ fn from_fits_skymap_internal<R: BufRead>(
           Ordering::Ring.to_fits_value()
         ),
         other_ordering.to_fits_value(),
-      ))
+      ));
     }
     Some(_other_keyword) => unreachable!(),
     None => return Err(FitsError::MissingKeyword(Ordering::keyword_string())),
@@ -599,5 +599,53 @@ mod tests {
         assert!(false)
       }
     }
+  }
+
+  #[test]
+  fn test_for_non_utf8() {
+    // Code from issue #18: https://github.com/cds-astro/cds-moc-rust/issues/18
+    fn block(cards: &[&[u8]]) -> Vec<u8> {
+      let mut v = Vec::new();
+      for c in cards {
+        let mut card = c.to_vec();
+        card.resize(80, b' ');
+        v.extend(card);
+      }
+      v.resize(2880, b' ');
+      v
+    }
+
+    let mut fits = block(&[
+      b"SIMPLE  =                    T",
+      b"BITPIX  =                    8",
+      b"NAXIS   =                    0",
+      b"END",
+    ]);
+    fits.extend(block(&[
+      b"XTENSION= 'BINTABLE'",
+      b"BITPIX  =                    8",
+      b"NAXIS   =                    2",
+      b"NAXIS1  =                    8",
+      b"NAXIS2  =                    0",
+      b"PCOUNT  =                    0",
+      b"GCOUNT  =                    1",
+      b"TFIELDS =                    1",
+      b"TTYPE1  = 'PROB\xe0'", // 0xe0 starts a 3-byte sequence that is cut off
+      b"TFORM1  = 'D'",
+      b"END",
+    ]));
+    // TTYPE1 value goes to from_utf8_unchecked, then to_uppercase()
+    let res = from_fits_skymap(
+      BufReader::new(std::io::Cursor::new(fits)),
+      0.0,
+      0.0,
+      1.0,
+      false,
+      false,
+      false,
+      false,
+    );
+    assert!(matches!(res, Err(_)));
+    // println!("{:?}", res.map(|moc| moc.depth_max()));
   }
 }
