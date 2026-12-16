@@ -181,18 +181,23 @@ impl CompoundVisitor for Stc2Moc {
       .center()
       .first()
       .ok_or_else(|| Stc2MocError::Custom {
-        msg: String::from("Empty ellipse longitude"),
+        msg: String::from("Empty box longitude"),
       })?;
     let lat_deg = skybox.center().get(1).ok_or_else(|| Stc2MocError::Custom {
-      msg: String::from("Empty ellipse latitude"),
+      msg: String::from("Empty box latitude"),
     })?;
-    let mut a_deg = skybox.bsize().first().ok_or_else(|| Stc2MocError::Custom {
-      msg: String::from("Empty bsize on latitude"),
-    })?;
-    let mut b_deg = skybox.bsize().first().ok_or_else(|| Stc2MocError::Custom {
-      msg: String::from("Empty bsize on longitude"),
-    })?;
-    let mut pa_deg = skybox.bsize().first().copied().unwrap_or(90.0);
+    // The STC-S sizes are the full widths along longitude and latitude, while
+    // `box_coverage` takes semi-axes.
+    let mut a_deg = 0.5
+      * skybox.bsize().first().ok_or_else(|| Stc2MocError::Custom {
+        msg: String::from("Empty bsize on longitude"),
+      })?;
+    let mut b_deg = 0.5
+      * skybox.bsize().get(1).ok_or_else(|| Stc2MocError::Custom {
+        msg: String::from("Empty bsize on latitude"),
+      })?;
+    // An STC-S Box has no position angle: its sides follow the frame axes.
+    let mut pa_deg = 90.0_f64;
     if a_deg < b_deg {
       std::mem::swap(&mut b_deg, &mut a_deg);
       pa_deg = 90.0 - pa_deg;
@@ -210,10 +215,10 @@ impl CompoundVisitor for Stc2Moc {
           a_deg
         ),
       })
-    } else if b <= 0.0 || a <= b {
+    } else if b <= 0.0 || a < b {
       Err(Stc2MocError::Custom {
         msg: format!(
-          "Box semi-minor axis out of bounds. Expected: ]0, {}[. Actual: {}.",
+          "Box semi-minor axis out of bounds. Expected: ]0, {}]. Actual: {}.",
           a_deg, b_deg
         ),
       })
@@ -498,6 +503,37 @@ mod tests {
       CellSelection::All,
     );
     assert_eq!(moc1, moc2)
+  }
+
+  #[test]
+  fn test_from_stcs_box() {
+    // The two STC-S Box sizes are the full widths along longitude and latitude.
+    let from_box = |a_deg: f64, b_deg: f64, pa_deg: f64| {
+      RangeMOC::<u64, Hpx<u64>>::from_box(
+        10_f64.to_radians(),
+        20_f64.to_radians(),
+        a_deg.to_radians(),
+        b_deg.to_radians(),
+        pa_deg.to_radians(),
+        10,
+        CellSelection::All,
+      )
+    };
+    let moc_4x6 = stcs2moc(10, Some(2), "Box ICRS 10 20 4 6").unwrap();
+    assert_eq!(moc_4x6, from_box(3.0, 2.0, 0.0));
+    let moc_6x4 = stcs2moc(10, Some(2), "Box ICRS 10 20 6 4").unwrap();
+    assert_eq!(moc_6x4, from_box(3.0, 2.0, 90.0));
+    let moc_4x4 = stcs2moc(10, Some(2), "Box ICRS 10 20 4 4").unwrap();
+    assert_eq!(moc_4x4, from_box(2.0, 2.0, 90.0));
+    // Close to the polygon with about the same corners (taking the sizes for
+    // semi-axes would give about four times as many cells)
+    let poly = stcs2moc(10, Some(2), "Polygon ICRS 8 17 12 17 12 23 8 23").unwrap();
+    let ratio = moc_4x6.n_depth_max_cells() as f64 / poly.n_depth_max_cells() as f64;
+    assert!(
+      (0.9..1.2).contains(&ratio),
+      "box/polygon cell ratio: {}",
+      ratio
+    );
   }
 
   #[test]
