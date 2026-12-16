@@ -274,7 +274,7 @@ Options:
 To obtain the list of the MOCs containing a the position 90.0 +0.0 (in decimal degrees), use:
 
 ```bash
-> mocset query moclist.bin pos 90.0 +0.0
+> mocset query mocset.bin pos 90.0 +0.0
 id
 161
 ```
